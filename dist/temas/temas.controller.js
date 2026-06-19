@@ -36,6 +36,12 @@ let TemasController = class TemasController {
     remove(id) {
         return this.temasService.remove(id);
     }
+    generateTips(id) {
+        return this.temasService.generateTips(id);
+    }
+    regenerateTips(id) {
+        return this.temasService.regenerateTips(id);
+    }
 };
 exports.TemasController = TemasController;
 __decorate([
@@ -75,6 +81,20 @@ __decorate([
     __metadata("design:paramtypes", [Number]),
     __metadata("design:returntype", void 0)
 ], TemasController.prototype, "remove", null);
+__decorate([
+    (0, common_1.Get)(':id/tips'),
+    __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Number]),
+    __metadata("design:returntype", void 0)
+], TemasController.prototype, "generateTips", null);
+__decorate([
+    (0, common_1.Post)(':id/tips/regenerate'),
+    __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Number]),
+    __metadata("design:returntype", void 0)
+], TemasController.prototype, "regenerateTips", null);
 exports.TemasController = TemasController = __decorate([
     (0, common_1.Controller)('temas'),
     __metadata("design:paramtypes", [temas_service_1.TemasService])

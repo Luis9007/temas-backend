@@ -16,13 +16,24 @@ exports.TemasService = void 0;
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
+const genai_1 = require("@google/genai");
 let TemasService = class TemasService {
     constructor(dataSource) {
         this.dataSource = dataSource;
+        this.genai = new genai_1.GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY ?? '' });
     }
     async create(createTemaDto) {
         const result = await this.dataSource.query(`INSERT INTO public.tema (nombre_tema) VALUES ($1) RETURNING *`, [createTemaDto.nombre_tema]);
-        return result[0];
+        const tema = result[0];
+        try {
+            const tips = await this.callGemini(tema.nombre_tema);
+            const updated = await this.dataSource.query(`UPDATE public.tema SET tips = $1 WHERE id = $2 RETURNING *`, [JSON.stringify(tips), tema.id]);
+            return updated[0];
+        }
+        catch (error) {
+            console.error(`No se pudieron generar tips automáticamente para el tema ${tema.id}:`, error instanceof Error ? error.message : error);
+            return tema;
+        }
     }
     async findAll() {
         return await this.dataSource.query(`SELECT * FROM public.tema ORDER BY id ASC`);
@@ -42,6 +53,42 @@ let TemasService = class TemasService {
         await this.findOne(id);
         await this.dataSource.query(`DELETE FROM public.tema WHERE id = $1`, [id]);
         return { message: `Tema con id ${id} eliminado correctamente.` };
+    }
+    async generateTips(id) {
+        const tema = await this.findOne(id);
+        if (tema.tips) {
+            const parsed = typeof tema.tips === 'string'
+                ? JSON.parse(tema.tips)
+                : tema.tips;
+            return { tema, tips: parsed };
+        }
+        const tips = await this.callGemini(tema.nombre_tema);
+        const updated = await this.dataSource.query(`UPDATE public.tema SET tips = $1 WHERE id = $2 RETURNING *`, [JSON.stringify(tips), id]);
+        return { tema: updated[0], tips };
+    }
+    async regenerateTips(id) {
+        const tema = await this.findOne(id);
+        const tips = await this.callGemini(tema.nombre_tema);
+        const updated = await this.dataSource.query(`UPDATE public.tema SET tips = $1 WHERE id = $2 RETURNING *`, [JSON.stringify(tips), id]);
+        return { tema: updated[0], tips };
+    }
+    async callGemini(nombreTema) {
+        const prompt = `Eres un desarrollador de software y necesito que me des 3 tips para aprender el tema: ${nombreTema}. ` +
+            `Responde ÚNICAMENTE con un array JSON con exactamente 3 objetos. Cada objeto debe tener: ` +
+            `"tips" (número del tip, del 1 al 3) y "detalle" (explicación del tip, máximo 120 caracteres). ` +
+            `No incluyas texto adicional, solo el JSON.`;
+        const response = await this.genai.models.generateContent({
+            model: 'gemini-2.5-flash',
+            contents: prompt,
+            config: {
+                responseMimeType: 'application/json',
+                temperature: 0.2,
+            },
+        });
+        const raw = response.text ?? '[]';
+        const clean = raw.replace(/```json|```/g, '').trim();
+        const parsed = JSON.parse(clean);
+        return parsed;
     }
 };
 exports.TemasService = TemasService;

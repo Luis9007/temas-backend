@@ -11,4 +11,12 @@ export declare class TemasController {
     remove(id: number): Promise<{
         message: string;
     }>;
+    generateTips(id: number): Promise<{
+        tema: any;
+        tips: import("./temas.service").Tip[];
+    }>;
+    regenerateTips(id: number): Promise<{
+        tema: any;
+        tips: import("./temas.service").Tip[];
+    }>;
 }
